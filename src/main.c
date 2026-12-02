@@ -29,11 +29,17 @@ void init_sdcard_io(void);
 bool audio_start(const char *filename);
 bool audio_update(float *bass, float *mid, float *treble);
 void other_function(float bass, float mid, float treble);
+void audio_resume(void);
 
-
+void init_gpio() {
+    gpio_init(39);
+    gpio_set_dir(39, GPIO_IN);
+    gpio_pull_down(39);
+}
 
 int main() {
     stdio_init_all();
+    init_gpio();
 
     //Initialize i2C, set gpio mode and initialize gyroscope
     i2c_init(I2C_PORT, 100000);
@@ -57,14 +63,19 @@ int main() {
      float bass = 0, mid = 0, treble = 0;
     float pitch, roll;
     absolute_time_t next_gyro = get_absolute_time();
+    bool was_on = false;
 
     //basic method to read - loop gyro read, update accel_raw, and calculate data
     
     //roll will be most useful data for this project!
     for (;;) {
-        if (audio_update(&bass, &mid, &treble)) {
-            other_function(bass, mid, treble);
-        }
+     bool on = gpio_get(39);
+    if (on && !was_on) audio_resume();      // pin just went 0 -> 1
+    was_on = on;
+
+    if (on && audio_update(&bass, &mid, &treble)) {
+    other_function(bass, mid, treble);
+    }
       //  calculate_orientation(accel_raw, &pitch, &roll);
         // Print Pitch and Roll
       //  printf("Pitch: %.2f° | Roll: %.2f° \n", pitch, roll);

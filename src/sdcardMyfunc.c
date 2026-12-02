@@ -67,6 +67,11 @@ void other_function(float bass, float mid, float treble)
     printf("bass %3.0f  mid %3.0f  treble %3.0f\r\n", bass, mid, treble);
 }
 
+// Call when audio turns back on, so it doesn't try to catch up on missed time
+void audio_resume(void)
+{
+    aud_next = get_absolute_time();
+}
 bool audio_start(const char *filename)
 {
     if (f_open(&aud_f, filename, FA_READ) != FR_OK) return false;
