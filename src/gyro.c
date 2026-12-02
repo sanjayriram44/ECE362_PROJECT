@@ -1,10 +1,9 @@
 #include "gyro.h"
 #include <math.h>
 
-// gyro_init: Initializes i2c port gyro
 void gyro_init(i2c_inst_t *i2c_port) {
     // Turn on gyro from powerdown
-    uint8_t ctrl1[] = {i2c_port, 0x57};
+    uint8_t ctrl1[] = {REG_CTRL_1, 0x57};
     i2c_write_blocking(i2c_port, GYRO_ADDR, ctrl1, 2, false);
 
     // Set continuous standard mode
@@ -42,7 +41,6 @@ int gyro_read_raw(i2c_inst_t *i2c_port, int16_t accel[3]) {
     return 1;
 }
 
-//uses arctan calcilation to transform data from accelerometer to pitch and roll data (in degrees)
 void calculate_orientation(int16_t accel[3], float *pitch, float *roll) {
     float ax = (float)accel[0];
     float ay = (float)accel[1];
