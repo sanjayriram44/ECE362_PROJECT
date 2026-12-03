@@ -27,7 +27,12 @@ typedef struct {
     uint8_t  loudest;                  /* MIC_BAND_BASS / _MID / _TREBLE      */
     bool     beat;                     /* true for exactly one block per beat */
     float    bass_energy;              /* raw bass strength (for tuning)      */
+    float    mid_energy;               /* raw mid strength                    */
+    float    treble_energy;            /* raw treble strength                 */
     float    ratio[MIC_NUM_BANDS];     /* each band vs its own running average */
+    float    bass_pct;                 /* 0..100, same format as the SD path  */
+    float    mid_pct;
+    float    treble_pct;
 } audio_features_t;
 
 void mic_init(void);
