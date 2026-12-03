@@ -8,6 +8,7 @@
 #include <string.h>
 #include <math.h>
 #include <stdbool.h>
+#include "mic.h"                        // NEW: microphone
 
 #define I2C_PORT i2c0
 #define SDA_PIN 28
@@ -40,6 +41,7 @@ void init_gpio() {
 int main() {
     stdio_init_all();
     init_gpio();
+    mic_init();                         // NEW: start mic capture (GP40)
 
     //Initialize i2C, set gpio mode and initialize gyroscope
     i2c_init(I2C_PORT, 100000);
@@ -49,39 +51,45 @@ int main() {
     gpio_pull_up(SCL_PIN);
     sleep_ms(500);
     gyro_init(I2C_PORT);
+
     //Initialize SD card
     init_sdcard_io();
-     static FATFS fs;
-        if(f_mount(&fs, "", 1) != FR_OK) {
-        for(;;);
-         }
-    if (!audio_start("AUDN.WAV")) {          // <-- here
-    printf("can't open AUDN.WAV\n");
+    static FATFS fs;
+    bool sd_ok = false;                 // NEW: no longer halts if the card is missing
+    if (f_mount(&fs, "", 1) != FR_OK) {
+        printf("no SD card - mic only\n");
+    } else if (!audio_start("AUDN.WAV")) {
+        printf("can't open AUDN.WAV\n");
+    } else {
+        sd_ok = true;
     }
 
     int16_t accel_raw[3];
-     float bass = 0, mid = 0, treble = 0;
+    float bass = 0, mid = 0, treble = 0;
     float pitch, roll;
     absolute_time_t next_gyro = get_absolute_time();
     bool was_on = false;
 
-    //basic method to read - loop gyro read, update accel_raw, and calculate data
-    
     //roll will be most useful data for this project!
     for (;;) {
-     bool on = gpio_get(39);
-    if (on && !was_on) audio_resume();      // pin just went 0 -> 1
-    was_on = on;
+        bool on = gpio_get(39);
+        if (on && !was_on) audio_resume();      // pin just went 0 -> 1
+        was_on = on;
 
-    if (on && audio_update(&bass, &mid, &treble)) {
-    other_function(bass, mid, treble);
-    }
-      //  calculate_orientation(accel_raw, &pitch, &roll);
-        // Print Pitch and Roll
-      //  printf("Pitch: %.2f° | Roll: %.2f° \n", pitch, roll);
+        // switch ON: the SD file drives other_function
+        if (on && sd_ok && audio_update(&bass, &mid, &treble)) {
+            other_function(bass, mid, treble);
+        }
 
-       // sleep_ms(100);
-         if (absolute_time_diff_us(get_absolute_time(), next_gyro) <= 0) {
+        // NEW: mic runs all the time (logs every block)
+        audio_features_t f;
+        if (mic_poll(&f)) {
+            mic_log(&f);
+            // switch OFF: the mic drives other_function (same 0..100 percent format)
+            if (!on) other_function(f.bass_pct, f.mid_pct, f.treble_pct);
+        }
+
+        if (absolute_time_diff_us(get_absolute_time(), next_gyro) <= 0) {
             if (gyro_read_raw(I2C_PORT, accel_raw)) {
                 calculate_orientation(accel_raw, &pitch, &roll);
                 printf("Pitch: %.2f | Roll: %.2f\n", pitch, roll);
